@@ -122,7 +122,7 @@ footer{margin-top:40px;color:var(--muted);font-size:14px}
   html,body{overflow-x:hidden}
   .step:not(:last-child)::after{display:none}
   .hero .cap{left:8px;right:8px;bottom:8px;padding:5px 10px;font-size:13px}
-  .hero iframe{height:270px}
+  .hero iframe{height:460px}
   .frame3d{height:270px}
 }
 .langsw{display:flex;gap:4px;align-items:center;flex:none}
@@ -421,9 +421,35 @@ footer{margin-top:40px;color:var(--muted);font-size:14px}
     .pin .stem { height: 6px; }
     .pin .dot { width: 5px; height: 5px; }
   }
+
+  #viewport{perspective:980px}
+  #photoBox{transform-style:preserve-3d;transition:transform .35s ease}
+  body.talk3d #photoBox{transform:rotateX(12deg) rotateY(-14deg) scale(1.08);box-shadow:26px 36px 60px rgba(0,0,0,.55)}
+  body.talk3d #photoImg{object-position:58% 46%}
+  #talkScene{display:none;position:absolute;left:50%;top:auto;bottom:58px;transform:translateX(-50%);z-index:12;
+    width:min(520px,92%);background:rgba(32,6,14,.9);border:1px solid rgba(217,181,106,.85);border-radius:14px;
+    padding:8px 10px;color:#f6ebd6;text-align:center}
+  body.talk3d #talkScene{display:block}
+  #talkScene .line{font-size:15px;line-height:1.3;min-height:38px}
+  #talkScene b{color:#f1d99a}
+  #talkScene button{margin-top:6px;font-size:15px}
+  .bubble{display:none;position:absolute;z-index:11;max-width:42%;background:#f7f0e2;color:#3a1020;
+    border:1px solid #c6a15a;border-radius:12px;padding:6px 8px;font-size:13px;line-height:1.25}
+  body.talk3d .bubble.on{display:block}
+  #bubFelix{left:28%;top:18%}
+  #bubKath{right:8%;top:22%}
+
 &lt;/style&gt;
 &lt;/head&gt;
 &lt;body&gt;
+
+
+&lt;div id=&quot;bubFelix&quot; class=&quot;bubble&quot;&gt;&lt;/div&gt;
+&lt;div id=&quot;bubKath&quot; class=&quot;bubble&quot;&gt;&lt;/div&gt;
+&lt;div id=&quot;talkScene&quot;&gt;
+  &lt;div class=&quot;line&quot; id=&quot;talkSceneLine&quot;&gt;&lt;b&gt;Felix e Katharina&lt;/b&gt; estão de frente um para o outro, conversando.&lt;/div&gt;
+  &lt;button class=&quot;tbtn&quot; id=&quot;talkSceneBtn&quot; type=&quot;button&quot;&gt;Ouvir os dois conversando&lt;/button&gt;
+&lt;/div&gt;
 
 &lt;div id=&quot;viewport&quot;&gt;
   &lt;div id=&quot;canvasWrap&quot;&gt;
@@ -475,7 +501,7 @@ footer{margin-top:40px;color:var(--muted);font-size:14px}
   &lt;/div&gt;
 &lt;/div&gt;
 
-&lt;script&gt;window.__VILLA_EMBED=true;window.__VILLA_INIT_VIEW=&#x27;cidade&#x27;;
+&lt;script&gt;window.__VILLA_EMBED=true;window.__VILLA_INIT_VIEW=&#x27;direcao&#x27;;
 const AGENTS_20 = [
   // Back row (8 seated desks by the panoramic lake window)
   { name:&quot;Greta&quot;, role:&quot;Teatros &amp; cabaré&quot;, x:15.2, y:43.0 },
@@ -1015,10 +1041,65 @@ window.__villaReady = true;
   window.__villaSetLang = setLang;
 })();
 &lt;/script&gt;
+
+&lt;script&gt;
+(function(){
+  const lines = [
+    [&quot;Felix&quot;, &quot;Oi, Katharina, tudo bem? Queria falar com você sobre o show em Munique.&quot;],
+    [&quot;Katharina&quot;, &quot;Oi, Felix! Tudo ótimo, e você? Já estou contando os dias para 26 de fevereiro!&quot;],
+    [&quot;Felix&quot;, &quot;Que bom! O Deutsches Theater é lindo. E como você quer abrir a noite?&quot;],
+    [&quot;Katharina&quot;, &quot;Bem baixinho, só eu e o violino. E aí, de repente, eu começo a cantar.&quot;],
+    [&quot;Felix&quot;, &quot;Adorei. O público vai se surpreender.&quot;],
+    [&quot;Katharina&quot;, &quot;É isso que eu quero! Obrigada, Felix. Até logo!&quot;]
+  ];
+  const box = document.getElementById(&quot;photoBox&quot;);
+  let tilt = 0;
+  function mark(){
+    const on = currentScene === &quot;direcao&quot;;
+    document.body.classList.toggle(&quot;talk3d&quot;, on);
+  }
+  const orig = loadScene;
+  loadScene = function(key){ orig(key); mark(); };
+  mark();
+  document.getElementById(&quot;viewport&quot;).addEventListener(&quot;pointermove&quot;, function(e){
+    if (!document.body.classList.contains(&quot;talk3d&quot;) || !box) return;
+    const r = this.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    box.style.transform = &quot;rotateX(&quot; + (7 - y*10).toFixed(2) + &quot;deg) rotateY(&quot; + (-8 + x*14).toFixed(2) + &quot;deg) scale(1.04)&quot;;
+  });
+  let timer = null;
+  function paint(i){
+    const [who, text] = lines[i];
+    document.getElementById(&quot;talkSceneLine&quot;).innerHTML = &quot;&lt;b&gt;&quot; + who + &quot;:&lt;/b&gt; &quot; + text;
+    const bf = document.getElementById(&quot;bubFelix&quot;);
+    const bk = document.getElementById(&quot;bubKath&quot;);
+    bf.classList.toggle(&quot;on&quot;, who === &quot;Felix&quot;);
+    bk.classList.toggle(&quot;on&quot;, who === &quot;Katharina&quot;);
+    bf.textContent = who === &quot;Felix&quot; ? text : &quot;&quot;;
+    bk.textContent = who === &quot;Katharina&quot; ? text : &quot;&quot;;
+  }
+  document.getElementById(&quot;talkSceneBtn&quot;).addEventListener(&quot;click&quot;, function(){
+    let i = 0;
+    paint(0);
+    clearInterval(timer);
+    timer = setInterval(function(){
+      i += 1;
+      if (i &gt;= lines.length) { clearInterval(timer); return; }
+      paint(i);
+    }, 4000);
+    try {
+      const parentAudio = window.parent &amp;&amp; window.parent.document.getElementById(&quot;audioConversa&quot;);
+      if (parentAudio) { parentAudio.currentTime = 0; parentAudio.play().catch(function(){}); }
+    } catch (e) {}
+  });
+})();
+&lt;/script&gt;
+
 &lt;/body&gt;
 &lt;/html&gt;
 " title="Casa 3D da Villa na cidade"></iframe>
-    <div class="cap">Villa Fotográfica · a cidade à noite junto ao lago · <a href="#casa3d" data-go="casa3d" style="color:#f1d99a">abrir e explorar ambientes</a></div>
+    <div class="cap">Direção em 3D · Felix e Katharina conversando · <a href="#casa3d" data-go="casa3d" style="color:#f1d99a">abrir e explorar ambientes</a></div>
   </div>
   <div class="hoje">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Hoje na Villa</h2><span class="small">quinta-feira, 24 de dezembro</span></div>
@@ -30548,9 +30629,35 @@ Telefon: +49 172 3134200</div>
     .pin .stem { height: 6px; }
     .pin .dot { width: 5px; height: 5px; }
   }
+
+  #viewport{perspective:980px}
+  #photoBox{transform-style:preserve-3d;transition:transform .35s ease}
+  body.talk3d #photoBox{transform:rotateX(12deg) rotateY(-14deg) scale(1.08);box-shadow:26px 36px 60px rgba(0,0,0,.55)}
+  body.talk3d #photoImg{object-position:58% 46%}
+  #talkScene{display:none;position:absolute;left:50%;top:auto;bottom:58px;transform:translateX(-50%);z-index:12;
+    width:min(520px,92%);background:rgba(32,6,14,.9);border:1px solid rgba(217,181,106,.85);border-radius:14px;
+    padding:8px 10px;color:#f6ebd6;text-align:center}
+  body.talk3d #talkScene{display:block}
+  #talkScene .line{font-size:15px;line-height:1.3;min-height:38px}
+  #talkScene b{color:#f1d99a}
+  #talkScene button{margin-top:6px;font-size:15px}
+  .bubble{display:none;position:absolute;z-index:11;max-width:42%;background:#f7f0e2;color:#3a1020;
+    border:1px solid #c6a15a;border-radius:12px;padding:6px 8px;font-size:13px;line-height:1.25}
+  body.talk3d .bubble.on{display:block}
+  #bubFelix{left:28%;top:18%}
+  #bubKath{right:8%;top:22%}
+
 &lt;/style&gt;
 &lt;/head&gt;
 &lt;body&gt;
+
+
+&lt;div id=&quot;bubFelix&quot; class=&quot;bubble&quot;&gt;&lt;/div&gt;
+&lt;div id=&quot;bubKath&quot; class=&quot;bubble&quot;&gt;&lt;/div&gt;
+&lt;div id=&quot;talkScene&quot;&gt;
+  &lt;div class=&quot;line&quot; id=&quot;talkSceneLine&quot;&gt;&lt;b&gt;Felix e Katharina&lt;/b&gt; estão de frente um para o outro, conversando.&lt;/div&gt;
+  &lt;button class=&quot;tbtn&quot; id=&quot;talkSceneBtn&quot; type=&quot;button&quot;&gt;Ouvir os dois conversando&lt;/button&gt;
+&lt;/div&gt;
 
 &lt;div id=&quot;viewport&quot;&gt;
   &lt;div id=&quot;canvasWrap&quot;&gt;
@@ -31142,6 +31249,61 @@ window.__villaReady = true;
   window.__villaSetLang = setLang;
 })();
 &lt;/script&gt;
+
+&lt;script&gt;
+(function(){
+  const lines = [
+    [&quot;Felix&quot;, &quot;Oi, Katharina, tudo bem? Queria falar com você sobre o show em Munique.&quot;],
+    [&quot;Katharina&quot;, &quot;Oi, Felix! Tudo ótimo, e você? Já estou contando os dias para 26 de fevereiro!&quot;],
+    [&quot;Felix&quot;, &quot;Que bom! O Deutsches Theater é lindo. E como você quer abrir a noite?&quot;],
+    [&quot;Katharina&quot;, &quot;Bem baixinho, só eu e o violino. E aí, de repente, eu começo a cantar.&quot;],
+    [&quot;Felix&quot;, &quot;Adorei. O público vai se surpreender.&quot;],
+    [&quot;Katharina&quot;, &quot;É isso que eu quero! Obrigada, Felix. Até logo!&quot;]
+  ];
+  const box = document.getElementById(&quot;photoBox&quot;);
+  let tilt = 0;
+  function mark(){
+    const on = currentScene === &quot;direcao&quot;;
+    document.body.classList.toggle(&quot;talk3d&quot;, on);
+  }
+  const orig = loadScene;
+  loadScene = function(key){ orig(key); mark(); };
+  mark();
+  document.getElementById(&quot;viewport&quot;).addEventListener(&quot;pointermove&quot;, function(e){
+    if (!document.body.classList.contains(&quot;talk3d&quot;) || !box) return;
+    const r = this.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    box.style.transform = &quot;rotateX(&quot; + (7 - y*10).toFixed(2) + &quot;deg) rotateY(&quot; + (-8 + x*14).toFixed(2) + &quot;deg) scale(1.04)&quot;;
+  });
+  let timer = null;
+  function paint(i){
+    const [who, text] = lines[i];
+    document.getElementById(&quot;talkSceneLine&quot;).innerHTML = &quot;&lt;b&gt;&quot; + who + &quot;:&lt;/b&gt; &quot; + text;
+    const bf = document.getElementById(&quot;bubFelix&quot;);
+    const bk = document.getElementById(&quot;bubKath&quot;);
+    bf.classList.toggle(&quot;on&quot;, who === &quot;Felix&quot;);
+    bk.classList.toggle(&quot;on&quot;, who === &quot;Katharina&quot;);
+    bf.textContent = who === &quot;Felix&quot; ? text : &quot;&quot;;
+    bk.textContent = who === &quot;Katharina&quot; ? text : &quot;&quot;;
+  }
+  document.getElementById(&quot;talkSceneBtn&quot;).addEventListener(&quot;click&quot;, function(){
+    let i = 0;
+    paint(0);
+    clearInterval(timer);
+    timer = setInterval(function(){
+      i += 1;
+      if (i &gt;= lines.length) { clearInterval(timer); return; }
+      paint(i);
+    }, 4000);
+    try {
+      const parentAudio = window.parent &amp;&amp; window.parent.document.getElementById(&quot;audioConversa&quot;);
+      if (parentAudio) { parentAudio.currentTime = 0; parentAudio.play().catch(function(){}); }
+    } catch (e) {}
+  });
+})();
+&lt;/script&gt;
+
 &lt;/body&gt;
 &lt;/html&gt;
 " title="Casa 3D"></iframe>
