@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movimentação 3D</title>
+<style>
+  html,body{margin:0;height:100%;background:#12080c;color:#f6ebd6;font-family:Georgia,serif;overflow:hidden}
+  #stage{position:relative;width:100%;height:100%;background:#0b1020 center/cover no-repeat}
+  #stage canvas{position:absolute;inset:0;width:100%;height:100%}
+  #bar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:rgba(20,8,14,.82);border:1px solid rgba(217,181,106,.75);border-radius:12px;padding:8px 10px}
+  button{font:inherit;border:1px solid #d9b56a;background:#d9b56a;color:#2a1608;border-radius:8px;padding:7px 10px;cursor:pointer}
+  #sub{flex:1;min-width:180px;font-size:15px}
+  #note{position:absolute;top:8px;left:10px;background:rgba(20,8,14,.7);padding:4px 8px;border-radius:8px;font-size:13px}
+</style>
+<script type="importmap">{"imports":{"three":"./movimento/three.module.js","three/addons/":"./movimento/jsm/"}}</script>
+</head>
+<body>
+<div id="stage">
+  <div id="note">Movimentação 3D · pessoas andando e conversando no café</div>
+  <div id="bar">
+    <button id="play" type="button">Ouvir os dois no café</button>
+    <button id="stop" type="button">Parar</button>
+    <div id="sub">Um fala português e o outro alemão, depois o contrário.</div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const stage = document.getElementById('stage');
+const bg = new URL('assets/villa_tomar_cafe.jpg', location.href).href;
+stage.style.backgroundImage = `url("${bg}")`;
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
+camera.position.set(0, 1.45, 6.4);
+camera.lookAt(0, 0.95, 0);
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x3a2a22, 1.5));
+const sun = new THREE.DirectionalLight(0xffe2b8, 1.6);
+sun.position.set(2.5, 5, 3);
+sun.castShadow = true;
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 40), new THREE.ShadowMaterial({opacity:0.28}));
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(h, 1);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const load = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
+const femaleAnim = await load('movimento/rocketbox-anims-female.glb');
+const maleAnim = await load('movimento/rocketbox-anims-male.glb');
+const clip = (pack, name) => pack.animations.find(a => a.name === name);
+
+async function person(file, pack, x, z, rot, scale){
+  const g = await load(file);
+  const root = g.scene;
+  root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  root.position.set(x, 0, z);
+  root.rotation.y = rot;
+  root.scale.setScalar(scale);
+  scene.add(root);
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = {};
+  for (const name of ['idle','walk','talk','listen','drink']) {
+    const c = clip(pack, name);
+    if (c) actions[name] = mixer.clipAction(c);
+  }
+  function play(name){
+    const next = actions[name] || actions.idle;
+    for (const a of Object.values(actions)) if (a !== next) a.fadeOut(0.25);
+    next.reset().fadeIn(0.25).play();
+  }
+  play('idle');
+  return {root, mixer, play};
+}
+
+const man = await person('movimento/Business_Male_01.mid.glb', maleAnim, -2.4, 0.3, Math.PI/2, 1);
+const woman = await person('movimento/Female_Adult_02.mid.glb', femaleAnim, 1.5, 0.15, -Math.PI/2, 1);
+
+let mode = 'walk';
+let tWalk = 0;
+const clock = new THREE.Clock();
+function tick(){
+  const dt = clock.getDelta();
+  man.mixer.update(dt);
+  woman.mixer.update(dt);
+  if (mode === 'walk') {
+    tWalk += dt;
+    man.root.position.x += dt * 0.85;
+    woman.root.position.x -= dt * 0.55;
+    if (man.root.position.x > -0.55) {
+      mode = 'talk';
+      man.play('talk');
+      woman.play('listen');
+      man.root.rotation.y = Math.PI/2;
+      woman.root.rotation.y = -Math.PI/2;
+    }
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+man.play('walk');
+woman.play('walk');
+tick();
+
+const lines = [
+  ['n_b01_felix_pt.mp3', 'Felix, em português'],
+  ['n_b02_felix_de.mp3', 'Felix, em alemão'],
+  ['n_b03_kath_de.mp3', 'Katharina, em alemão'],
+  ['n_b04_kath_pt.mp3', 'Katharina, em português'],
+  ['n_b05_felix_pt.mp3', 'Felix, em português'],
+  ['n_b06_felix_de.mp3', 'Felix, em alemão'],
+  ['n_b07_kath_de.mp3', 'Katharina, em alemão'],
+  ['n_b08_kath_pt.mp3', 'Katharina, em português'],
+];
+let audio = null;
+let idx = 0;
+let stopped = true;
+const sub = document.getElementById('sub');
+function speakNext(){
+  if (stopped) return;
+  if (idx >= lines.length) {
+    sub.textContent = 'A conversa do café terminou.';
+    man.play('idle'); woman.play('idle');
+    return;
+  }
+  const [file, label] = lines[idx++];
+  const felix = label.startsWith('Felix');
+  man.play(felix ? 'talk' : 'listen');
+  woman.play(felix ? 'listen' : 'talk');
+  sub.textContent = label;
+  audio = new Audio('audio/conversa/' + file);
+  audio.onended = speakNext;
+  audio.play().catch(() => { sub.textContent = label + ' · toque de novo para ouvir'; });
+}
+document.getElementById('play').onclick = () => {
+  stopped = false; idx = 0;
+  if (audio) audio.pause();
+  speakNext();
+};
+document.getElementById('stop').onclick = () => {
+  stopped = true;
+  if (audio) audio.pause();
+  sub.textContent = 'Parado.';
+};
+</script>
+</body>
+</html>
