@@ -208,151 +208,898 @@ footer{margin-top:40px;color:var(--muted);font-size:14px}
 <section class="page active" id="hoje">
   <div class="hero">
     <iframe srcdoc="&lt;!doctype html&gt;
-&lt;html lang=&quot;pt&quot;&gt;
+&lt;html lang=&quot;pt-BR&quot;&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;utf-8&quot;&gt;
-&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1,viewport-fit=cover&quot;&gt;
-&lt;title&gt;Vila de Eventos · andar&lt;/title&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;
+&lt;title&gt;Villa Voice of Violin · Passeio Fotográfico&lt;/title&gt;
 &lt;style&gt;
-  html,body{margin:0;height:100%;background:#12080c;overflow:hidden;font-family:Georgia,serif;color:#f6ebd6}
-  #stage{position:absolute;inset:0;overflow:hidden;background:#1a1014;touch-action:none}
-  #view{position:absolute;left:50%;top:50%;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
-  #tabs{position:absolute;left:0;right:0;top:0;z-index:4;display:flex;gap:14px;overflow:auto;padding:10px 12px;background:linear-gradient(180deg,rgba(20,12,16,.55),rgba(20,12,16,0));white-space:nowrap}
-  #tabs button{background:transparent;border:0;color:#f4ead6;font:16px Georgia,serif;padding:4px 2px;cursor:pointer}
-  #tabs button.on{border-bottom:2px solid #f1d99a;color:#fff}
-  #pad{position:absolute;right:8px;bottom:78px;z-index:5;display:grid;grid-template-columns:40px 40px 40px;gap:4px}
-  #pad button{height:38px;border-radius:12px;border:1px solid rgba(217,181,106,.8);background:rgba(30,10,16,.78);color:#f6ebd6;font-size:20px;cursor:pointer}
-  #hint{display:none;position:absolute;left:8px;bottom:78px;z-index:5;background:rgba(20,8,14,.72);border:1px solid rgba(217,181,106,.6);border-radius:10px;padding:6px 10px;font-size:13px;max-width:58%}
-  #enter{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);z-index:5;display:none;border:1px solid #f1d99a;background:rgba(20,8,14,.82);color:#f6ebd6;border-radius:8px;padding:8px 14px;font:15px Georgia,serif;cursor:pointer}
-  #fade{position:absolute;inset:0;background:#12080c;opacity:0;pointer-events:none;transition:opacity .35s;z-index:6}
+  :root{
+    --burg:#4a0a1c; --burg2:#5c0f24; --burg3:#6e1430;
+    --gold:#d9b56a; --gold2:#f1d99a; --cream:#f4ead6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#070a14;font-family:&quot;Cormorant Garamond&quot;,Georgia,serif;color:var(--cream);user-select:none}
+
+  /* Main photographic viewport */
+  #viewport{
+    position:fixed;inset:0;overflow:hidden;cursor:grab;background:#070a14;
+  }
+  #viewport.dragging{cursor:grabbing}
+  #canvasWrap{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    transform-origin:center center;transition:transform .28s cubic-bezier(.22,.61,.36,1);
+  }
+  #viewport.dragging #canvasWrap{transition:none}
+
+  /* Aspect-locked 16:9 stage so hotspot percentages ALWAYS match image pixels */
+  #photoBox{
+    position:relative;
+    width:100%;
+    height:100%;
+    aspect-ratio:16/9;
+    max-width:100vw;
+    max-height:100vh;
+  }
+  /* Cover mode ensures full-bleed on 16:9 and clean fit on taller viewports */
+  #photoImg{
+    width:100%;height:100%;object-fit:cover;display:block;
+    transition:filter .35s ease, opacity .35s ease;
+    pointer-events:none;
+  }
+  #photoTint{
+    position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(5,8,18,.42) 100%);
+    transition:background .35s ease;
+  }
+
+  /* Hotspots layer aligned 1:1 with the photo */
+  #hotspots{position:absolute;inset:0;pointer-events:none;transition:opacity .25s ease}
+  body.nolabels #hotspots{opacity:0;pointer-events:none}
+
+  .pin{
+    position:absolute;transform:translate(-50%,-100%);
+    pointer-events:auto;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;
+    transition:transform .18s ease, z-index .01s;
+    z-index:2;
+  }
+  .pin{transform:translate(calc(-50% + var(--dx,0px)), calc(-100% + var(--dy,0px)))}
+  .pin:hover,.pin.selected{transform:translate(calc(-50% + var(--dx,0px)), calc(-106% + var(--dy,0px))) scale(1.06);z-index:12}
+  /* Etiqueta colocada abaixo do ponto (para nao ficar atras do cartao de titulo) */
+  .pin.below{flex-direction:column-reverse;transform:translate(calc(-50% + var(--dx,0px)), var(--dy,0px))}
+  .pin.below:hover,.pin.below.selected{transform:translate(calc(-50% + var(--dx,0px)), calc(2% + var(--dy,0px))) scale(1.06)}
+  .pin.below .dot{margin-top:-3px}
+  .pin .tag{
+    background:linear-gradient(180deg,rgba(74,10,28,.94),rgba(48,6,18,.95));
+    color:var(--gold2);
+    border:1.3px solid rgba(217,181,106,.9);
+    border-radius:999px;
+    padding:3px 10px;
+    font-family:Cinzel,Georgia,serif;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:.05em;
+    white-space:nowrap;
+    box-shadow:0 4px 14px rgba(0,0,0,.62), inset 0 1px 0 rgba(241,217,154,.25);
+    backdrop-filter:blur(4px);
+  }
+  .pin.agent .tag{
+    background:linear-gradient(180deg,rgba(248,236,208,.96),rgba(232,208,158,.96));
+    color:#3a0716;
+    border:1.4px solid #6e1430;
+    padding:2px 9px;
+    font-size:11px;
+    letter-spacing:.04em;
+    box-shadow:0 3px 10px rgba(0,0,0,.65);
+  }
+  .pin.agent:hover .tag,.pin.agent.selected .tag{
+    background:linear-gradient(180deg,#5c0f24,#3a0716);
+    color:#f7e4b2;
+    border-color:#f1d99a;
+  }
+  .pin.hero .tag{
+    background:linear-gradient(180deg,#5c0f24,#3a0716);
+    color:#f7e4b2;
+    border:1.5px solid var(--gold2);
+    padding:4px 13px;
+    font-size:12.5px;
+  }
+  .pin .sub{
+    display:block;font-family:&quot;Cormorant Garamond&quot;,Georgia,serif;font-size:10.5px;
+    font-weight:600;letter-spacing:0;opacity:.92;text-align:center;margin-top:-1px;
+  }
+  .pin .stem{
+    width:1.5px;height:14px;background:linear-gradient(180deg,var(--gold2),rgba(217,181,106,.2));
+  }
+  .pin .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--gold2);border:1.5px solid #3a0716;
+    box-shadow:0 0 8px rgba(241,217,154,.95);
+  }
+
+  /* Top bar */
+  .topbar{
+    position:fixed;top:12px;left:14px;right:14px;z-index:20;
+    display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+    pointer-events:none;
+  }
+  .titleCard{
+    pointer-events:auto;
+    background:linear-gradient(180deg,rgba(74,10,28,.9),rgba(42,5,15,.88));
+    border:1px solid rgba(217,181,106,.75);
+    border-radius:14px;padding:8px 15px;
+    backdrop-filter:blur(8px);
+    box-shadow:0 6px 20px rgba(0,0,0,.45);
+  }
+  .titleCard h1{margin:0;font-family:Cinzel,Georgia,serif;font-size:16px;color:var(--gold2);letter-spacing:.04em}
+  .titleCard p{margin:2px 0 0;font-size:13.5px;color:#ead9b6;opacity:.92}
+
+  .tools{
+    pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;
+  }
+  .tbtn{
+    font-family:&quot;Cormorant Garamond&quot;,Georgia,serif;font-size:14.5px;font-weight:700;
+    color:var(--cream);background:rgba(46,7,18,.88);
+    border:1px solid rgba(217,181,106,.75);border-radius:18px;
+    padding:5px 13px;cursor:pointer;backdrop-filter:blur(6px);
+    transition:all .15s ease;
+  }
+  .tbtn:hover{background:rgba(100,18,44,.95)}
+  .tbtn.active{background:linear-gradient(180deg,#f1d99a,#d9b56a);color:#3a0716;border-color:#f7e4b2}
+
+  /* Bottom controls bar matching Claude Villa */
+  .bottomBar{
+    position:fixed;left:14px;right:14px;bottom:12px;z-index:20;
+    display:flex;flex-direction:column;gap:8px;pointer-events:none;
+  }
+  .ctrlRow{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  }
+  .timeBox{
+    pointer-events:auto;display:flex;align-items:center;gap:8px;
+    background:rgba(248,240,224,.94);color:#3a0716;
+    border:1.5px solid var(--gold);border-radius:14px;padding:5px 10px;
+    box-shadow:0 4px 16px rgba(0,0,0,.45);
+    font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:700;
+  }
+  .timeBox input[type=range]{width:96px;accent-color:#4a0a1c;cursor:pointer}
+  .miniBtn{
+    background:#fffdf8;color:#3a0716;border:1px solid #c9a65d;border-radius:10px;
+    padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer;
+  }
+  .miniBtn:hover{background:#f1d99a}
+
+  .infoPill{
+    pointer-events:auto;
+    background:rgba(42,5,15,.88);border:1px solid rgba(217,181,106,.65);
+    border-radius:12px;padding:6px 13px;font-size:14.5px;color:#f0e0bd;
+    backdrop-filter:blur(6px);max-width:540px;
+  }
+
+  .navRow{
+    pointer-events:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+  }
+  .locBtn{
+    font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:700;
+    color:#3a0716;background:rgba(248,240,224,.94);
+    border:1.5px solid #c9a65d;border-radius:12px;padding:6px 13px;cursor:pointer;
+    box-shadow:0 3px 12px rgba(0,0,0,.4);transition:all .15s ease;
+  }
+  .locBtn:hover{background:#f1d99a}
+  .locBtn.active{background:linear-gradient(180deg,#5c0f24,#3a0716);color:#f7e4b2;border-color:#f1d99a}
+
+  /* Embed mode for #hoje hero */
+  body.embed .bottomBar .navRow{display:none}
+  body.embed .titleCard p{display:none}
+  body.embed .titleCard{padding:6px 12px}
+  body.embed .titleCard h1{font-size:14px}
+
+  /* 3D fallback iframe */
+  #classic3d{
+    position:fixed;inset:0;width:100%;height:100%;border:0;display:none;z-index:15;background:#07060c;
+  }
+  body.mode3d #classic3d{display:block}
+  body.mode3d #viewport, body.mode3d .bottomBar{display:none}
+
+  @media (max-width: 600px) {
+    .topbar { top: 6px; left: 6px; right: 6px; gap: 6px; }
+    .titleCard { padding: 4px 8px; border-radius: 10px; max-width: 62%; }
+    .titleCard h1 { font-size: 11px; line-height: 1.2; }
+    .titleCard p { display: none; }
+    .tools { gap: 4px; }
+    .tbtn { font-size: 11px; padding: 3px 8px; }
+    #btn3d, #btnFull { display: none; }
+    .bottomBar { left: 6px; right: 6px; bottom: 6px; gap: 4px; }
+    .bottomBar .navRow, .bottomBar .infoPill { display: none; }
+    .timeBox { padding: 3px 7px; font-size: 11px; gap: 5px; border-radius: 10px; }
+    .timeBox input[type=range] { width: 64px; }
+    .miniBtn { padding: 2px 6px; font-size: 11px; }
+    .pin .tag { font-size: 9px; padding: 2px 6px; }
+    .pin.hero .tag { font-size: 10px; padding: 2px 8px; }
+    .pin .sub { display: none; }
+    .pin .stem { height: 6px; }
+    .pin .dot { width: 5px; height: 5px; }
+  }
+
+  #viewport{perspective:980px}
+  #photoBox{transform-style:preserve-3d;transition:transform .35s ease}
+  body.talk3d #photoBox{transform:rotateX(12deg) rotateY(-14deg) scale(1.08);box-shadow:26px 36px 60px rgba(0,0,0,.55)}
+  body.talk3d #photoImg{object-position:58% 46%}
+  #talkScene{display:none;position:absolute;left:50%;top:auto;bottom:58px;transform:translateX(-50%);z-index:12;
+    width:min(520px,92%);background:rgba(32,6,14,.9);border:1px solid rgba(217,181,106,.85);border-radius:14px;
+    padding:8px 10px;color:#f6ebd6;text-align:center}
+  body.talk3d #talkScene{display:block}
+  #talkScene .line{font-size:15px;line-height:1.3;min-height:38px}
+  #talkScene b{color:#f1d99a}
+  #talkScene button{margin-top:6px;font-size:15px}
+  .bubble{display:none;position:absolute;z-index:11;max-width:42%;background:#f7f0e2;color:#3a1020;
+    border:1px solid #c6a15a;border-radius:12px;padding:6px 8px;font-size:13px;line-height:1.25}
+  body.talk3d .bubble.on{display:block}
+  #bubFelix{left:28%;top:18%}
+  #bubKath{right:8%;top:22%}
+
 &lt;/style&gt;
 &lt;/head&gt;
 &lt;body&gt;
-&lt;div id=&quot;stage&quot;&gt;
-  &lt;img id=&quot;view&quot; alt=&quot;Vila de Eventos&quot; draggable=&quot;false&quot;&gt;
-  &lt;div id=&quot;tabs&quot;&gt;
-    &lt;button data-room=&quot;praca&quot; class=&quot;on&quot;&gt;Praça&lt;/button&gt;
-    &lt;button data-room=&quot;cafe&quot;&gt;Vila Café&lt;/button&gt;
-    &lt;button data-room=&quot;teatro&quot;&gt;Teatro&lt;/button&gt;
-    &lt;button data-room=&quot;agencia&quot;&gt;Agência&lt;/button&gt;
-    &lt;button data-room=&quot;exposicao&quot;&gt;Exposição&lt;/button&gt;
-    &lt;button data-room=&quot;estudio&quot;&gt;Estúdio&lt;/button&gt;
-    &lt;button data-room=&quot;reuniao&quot;&gt;Sala de reunião&lt;/button&gt;
-  &lt;/div&gt;
-  &lt;button id=&quot;enter&quot;&gt;Entrar&lt;/button&gt;
-  &lt;div id=&quot;hint&quot;&gt;Arraste para olhar. Use as setas para andar.&lt;/div&gt;
-  &lt;div id=&quot;pad&quot;&gt;
-    &lt;span&gt;&lt;/span&gt;&lt;button data-move=&quot;frente&quot; aria-label=&quot;Andar para frente&quot;&gt;↑&lt;/button&gt;&lt;span&gt;&lt;/span&gt;
-    &lt;button data-move=&quot;esquerda&quot; aria-label=&quot;Virar à esquerda&quot;&gt;←&lt;/button&gt;
-    &lt;button data-move=&quot;tras&quot; aria-label=&quot;Andar para trás&quot;&gt;↓&lt;/button&gt;
-    &lt;button data-move=&quot;direita&quot; aria-label=&quot;Virar à direita&quot;&gt;→&lt;/button&gt;
-  &lt;/div&gt;
-  &lt;div id=&quot;fade&quot;&gt;&lt;/div&gt;
-&lt;/div&gt;
-&lt;script&gt;
-const rooms = {
-  praca: { src: &quot;assets/eventos_praca_andar.jpg&quot;, hint: &quot;Praça. Ande até o teatro e entre.&quot; },
-  teatro: { src: &quot;assets/eventos_teatro_andar.jpg&quot;, hint: &quot;Teatro. Ande pelo corredor até o palco.&quot; },
-  cafe: { src: &quot;assets/villa_foto_cafeteria.jpg&quot;, hint: &quot;Vila Café.&quot; },
-  agencia: { src: &quot;assets/villa_foto_biros_real.jpg&quot;, hint: &quot;Agência, os birôs.&quot; },
-  exposicao: { src: &quot;assets/villa_foto_atelie.jpg&quot;, hint: &quot;Exposição.&quot; },
-  estudio: { src: &quot;assets/villa_foto_atelie.jpg&quot;, hint: &quot;Estúdio.&quot; },
-  reuniao: { src: &quot;assets/villa_foto_direcao_real.jpg&quot;, hint: &quot;Sala de reunião, Direção.&quot; }
-};
-const view = document.getElementById(&quot;view&quot;);
-const stage = document.getElementById(&quot;stage&quot;);
-const hint = document.getElementById(&quot;hint&quot;);
-const enter = document.getElementById(&quot;enter&quot;);
-const fade = document.getElementById(&quot;fade&quot;);
-let room = &quot;praca&quot;;
-let zoom = 1, panX = 0, panY = 0;
-let dragging = false, lx = 0, ly = 0;
 
-function imgUrl(src){
-  try {
-    const dict = window.parent &amp;&amp; window.parent.__VILLA_IMGS;
-    if (dict &amp;&amp; dict[src]) return dict[src];
-  } catch(e) {}
-  return src;
+
+&lt;div id=&quot;bubFelix&quot; class=&quot;bubble&quot;&gt;&lt;/div&gt;
+&lt;div id=&quot;bubKath&quot; class=&quot;bubble&quot;&gt;&lt;/div&gt;
+&lt;div id=&quot;talkScene&quot;&gt;
+  &lt;div class=&quot;line&quot; id=&quot;talkSceneLine&quot;&gt;&lt;b&gt;Felix e Katharina&lt;/b&gt; estão de frente um para o outro, conversando.&lt;/div&gt;
+  &lt;button class=&quot;tbtn&quot; id=&quot;talkSceneBtn&quot; type=&quot;button&quot;&gt;Ouvir os dois conversando&lt;/button&gt;
+&lt;/div&gt;
+
+&lt;div id=&quot;viewport&quot;&gt;
+  &lt;div id=&quot;canvasWrap&quot;&gt;
+    &lt;div id=&quot;photoBox&quot;&gt;
+      &lt;img id=&quot;photoImg&quot; src=&quot;assets/villa_foto_cidade.jpg&quot; alt=&quot;Villa Voice of Violin&quot;&gt;
+      &lt;div id=&quot;photoTint&quot;&gt;&lt;/div&gt;
+      &lt;div id=&quot;hotspots&quot;&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;iframe id=&quot;classic3d&quot; title=&quot;Modo 3D clássico&quot;&gt;&lt;/iframe&gt;
+
+&lt;div class=&quot;topbar&quot;&gt;
+  &lt;div class=&quot;titleCard&quot;&gt;
+    &lt;h1 id=&quot;sceneTitle&quot;&gt;Villa Voice of Violin · A cidade à noite&lt;/h1&gt;
+    &lt;p id=&quot;sceneSub&quot;&gt;Escolha um ambiente abaixo ou toque nos pontos da imagem&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;tools&quot;&gt;
+    &lt;button class=&quot;tbtn active&quot; id=&quot;btnLabels&quot;&gt;Nomes&lt;/button&gt;
+    &lt;button class=&quot;tbtn&quot; id=&quot;btnReset&quot;&gt;Enquadrar&lt;/button&gt;
+    &lt;button class=&quot;tbtn&quot; id=&quot;btnFull&quot;&gt;Ampliar&lt;/button&gt;
+    &lt;button class=&quot;tbtn&quot; id=&quot;btn3d&quot;&gt;3D clássico&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div class=&quot;bottomBar&quot;&gt;
+  &lt;div class=&quot;ctrlRow&quot;&gt;
+    &lt;div class=&quot;timeBox&quot;&gt;
+      &lt;span id=&quot;timeLabel&quot;&gt;21:00&lt;/span&gt;
+      &lt;input type=&quot;range&quot; id=&quot;timeSlider&quot; min=&quot;18&quot; max=&quot;24&quot; step=&quot;0.5&quot; value=&quot;21&quot; title=&quot;Hora da noite&quot;&gt;
+      &lt;button class=&quot;miniBtn&quot; id=&quot;btnAgora&quot;&gt;Agora&lt;/button&gt;
+      &lt;button class=&quot;miniBtn&quot; id=&quot;btnZoomIn&quot; title=&quot;Aproximar&quot;&gt;+&lt;/button&gt;
+      &lt;button class=&quot;miniBtn&quot; id=&quot;btnZoomOut&quot; title=&quot;Afastar&quot;&gt;−&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;infoPill&quot; id=&quot;infoPill&quot;&gt;Cidade à noite junto ao lago · Direção no último andar com Felix e Katharina.&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;navRow&quot; id=&quot;navRow&quot;&gt;
+    &lt;button class=&quot;locBtn active&quot; data-scene=&quot;cidade&quot;&gt;A vila&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;biros&quot;&gt;Birôs · 20 agentes&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;direcao&quot;&gt;Direção · Felix e Katharina&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;teatro&quot;&gt;Sala de concerto&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;atelie&quot;&gt;Ateliê de figurino&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;cafeteria&quot;&gt;Cafeteria&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;lago&quot;&gt;O lago e praça&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;aperto&quot;&gt;Aperto de mão&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;abraco&quot;&gt;Abraço&lt;/button&gt;
+    &lt;button class=&quot;locBtn&quot; data-scene=&quot;tomarcafe&quot;&gt;Tomar café&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;window.__VILLA_EMBED=true;window.__VILLA_INIT_VIEW=&#x27;direcao&#x27;;
+const AGENTS_20 = [
+  // Back row (8 seated desks by the panoramic lake window)
+  { name:&quot;Greta&quot;, role:&quot;Teatros &amp; cabaré&quot;, x:15.2, y:43.0 },
+  { name:&quot;Clara&quot;, role:&quot;Salas de concerto, igrejas &amp; séries&quot;, x:21.2, y:46.8 },
+  { name:&quot;Lotte&quot;, role:&quot;Castelos, termas &amp; museus&quot;, x:31.2, y:43.5 },
+  { name:&quot;Bruno&quot;, role:&quot;Salões &amp; Stadthallen&quot;, x:37.6, y:45.8 },
+  { name:&quot;Mila&quot;,  role:&quot;Casas de cultura (prioridade A e B)&quot;, x:46.8, y:43.5 },
+  { name:&quot;Jonas&quot;, role:&quot;Agente de booking&quot;, x:53.5, y:43.8 },
+  { name:&quot;Nina&quot;,  role:&quot;Agente de booking&quot;, x:68.8, y:44.8 },
+  { name:&quot;Theo&quot;,  role:&quot;Agente de booking&quot;, x:82.2, y:44.8 },
+
+  // Middle row (8 seated desks)
+  { name:&quot;Luna&quot;,  role:&quot;Agente de booking&quot;, x:4.4,  y:52.2 },
+  { name:&quot;Sofia&quot;, role:&quot;Agente de booking&quot;, x:11.6, y:53.4 },
+  { name:&quot;Paul&quot;,  role:&quot;Agente de booking&quot;, x:25.6, y:52.0 },
+  { name:&quot;Ella&quot;,  role:&quot;Agente de booking&quot;, x:45.4, y:51.8 },
+  { name:&quot;Mara&quot;,  role:&quot;Agente de booking&quot;, x:55.6, y:51.8 },
+  { name:&quot;Leo&quot;,   role:&quot;Agente de booking&quot;, x:75.0, y:52.0 },
+  { name:&quot;Rosa&quot;,  role:&quot;Agente de booking&quot;, x:89.6, y:52.5 },
+  { name:&quot;Hanna&quot;, role:&quot;Agente de booking&quot;, x:96.4, y:52.5 },
+
+  // Front row (4 seated desks)
+  { name:&quot;Vera&quot;,  role:&quot;Agente de booking&quot;, x:11.4, y:64.5 },
+  { name:&quot;Grace&quot;, role:&quot;Agente de booking&quot;, x:42.5, y:64.2 },
+  { name:&quot;Anja&quot;,  role:&quot;Agente de booking&quot;, x:58.2, y:64.2 },
+  { name:&quot;Ida&quot;,   role:&quot;Confirmação de e-mails e base&quot;, x:90.2, y:64.5 }
+];
+
+const SCENES = {
+  cidade: {
+    title: &quot;Villa Voice of Violin · A cidade à noite&quot;,
+    sub: &quot;Escolha um ambiente abaixo ou toque nos pontos da Villa&quot;,
+    img: &quot;assets/villa_foto_cidade.jpg&quot;,
+    info: &quot;Cidade europeia à noite junto ao lago · Salão de concertos com cúpula, torre do relógio, ateliê, 20 birôs e Direção no último andar.&quot;,
+    pins: [
+      { label:&quot;Direção · Felix e Katharina&quot;, sub:&quot;Último andar&quot;, x:56.8, y:19.5, cls:&quot;hero&quot;, go:&quot;direcao&quot;, desk:&quot;Felix&quot; },
+      { label:&quot;Birôs · 20 agentes&quot;, sub:&quot;Andares de booking&quot;, x:53.5, y:41.5, cls:&quot;&quot;, go:&quot;biros&quot; },
+      { label:&quot;Sala de concerto&quot;, sub:&quot;Voice of Violin&quot;, x:18.5, y:36.0, cls:&quot;&quot;, go:&quot;teatro&quot; },
+      { label:&quot;Ateliê de figurino&quot;, sub:&quot;Katharina Garrard&quot;, x:90.0, y:56.0, cls:&quot;&quot;, go:&quot;atelie&quot; },
+      { label:&quot;Cafeteria&quot;, sub:&quot;Voice of Violin&quot;, x:22.0, y:58.0, cls:&quot;&quot;, go:&quot;cafeteria&quot; },
+      { label:&quot;O lago e praça&quot;, sub:&quot;Vila de Eventos&quot;, x:34.0, y:72.0, cls:&quot;&quot;, go:&quot;lago&quot; }
+    ]
+  },
+  biros: {
+    title: &quot;Birôs dos agentes · 20 mesas&quot;,
+    sub: &quot;Toque no nome de qualquer agente para abrir o birô correspondente&quot;,
+    img: &quot;assets/villa_foto_biros_real.jpg&quot;,
+    info: &quot;Andar das 20 agentes de booking com vista panorâmica para o lago, a cúpula e a torre do relógio. Toque em um nome para ver o birô.&quot;,
+    pins: AGENTS_20.map(a =&gt; ({
+      label: a.name, sub: &quot;&quot;, x: a.x, y: a.y, cls: &quot;agent&quot;, desk: a.name, role: a.role
+    }))
+  },
+  direcao: {
+    title: &quot;Direção · Felix e Katharina&quot;,
+    sub: &quot;Último andar da Villa com vista panorâmica para o lago&quot;,
+    img: &quot;assets/villa_foto_direcao_real.jpg&quot;,
+    info: &quot;Sala da Direção · Felix (Booking e envios) e Katharina Garrard (A artista e a palavra final).&quot;,
+    pins: [
+      { label:&quot;Felix&quot;, sub:&quot;Booking e envios&quot;, x:42.5, y:14.0, cls:&quot;hero&quot;, desk:&quot;Felix&quot;, role:&quot;Booking e envios&quot; },
+      { label:&quot;Katharina&quot;, sub:&quot;A artista e a palavra final&quot;, x:58.5, y:17.5, cls:&quot;hero&quot;, desk:&quot;Katharina&quot;, role:&quot;A artista e a palavra final&quot; },
+      { label:&quot;Aperto de mão&quot;, sub:&quot;Cena ilustrativa&quot;, x:24.0, y:62.0, cls:&quot;&quot;, go:&quot;aperto&quot; },
+      { label:&quot;Abraço&quot;, sub:&quot;Cena ilustrativa&quot;, x:76.0, y:62.0, cls:&quot;&quot;, go:&quot;abraco&quot; }
+    ]
+  },
+  teatro: {
+    title: &quot;Sala de Concerto · Voice of Violin&quot;,
+    sub: &quot;Palco de gala · Katharina Garrard&quot;,
+    img: &quot;assets/villa_foto_concerto.jpg&quot;,
+    info: &quot;Teatro de concertos da Villa: palco de madeira acústica, cortinas vinho, piano de cauda e apresentação Voice of Violin.&quot;,
+    pins: [
+      { label:&quot;Katharina Garrard&quot;, sub:&quot;Voice of Violin · palco&quot;, x:54.2, y:34.5, cls:&quot;hero&quot;, desk:&quot;Katharina&quot;, role:&quot;A artista e a palavra final&quot; },
+      { label:&quot;Voltar à cidade&quot;, sub:&quot;&quot;, x:14.0, y:24.0, cls:&quot;&quot;, go:&quot;cidade&quot; }
+    ]
+  },
+  atelie: {
+    title: &quot;Ateliê de figurino · Katharina Garrard&quot;,
+    sub: &quot;Figurinos de palco da Katharina&quot;,
+    img: &quot;assets/villa_foto_atelie.jpg&quot;,
+    info: &quot;Pavilhão de vidro junto ao lago: figurinos de gala em vinho, azul-noite e dourado preparados para a turnê 2027/28.&quot;,
+    pins: [
+      { label:&quot;Stella · olhar de moda&quot;, sub:&quot;Figurinos e kits por show&quot;, x:48.5, y:34.0, cls:&quot;hero&quot;, section:&quot;estudio&quot; },
+      { label:&quot;Voltar à cidade&quot;, sub:&quot;&quot;, x:14.0, y:24.0, cls:&quot;&quot;, go:&quot;cidade&quot; }
+    ]
+  },
+  cafeteria: {
+    title: &quot;Cafeteria · Voice of Violin&quot;,
+    sub: &quot;Café junto ao lago, antes do concerto&quot;,
+    img: &quot;assets/villa_foto_cafeteria.jpg&quot;,
+    info: &quot;Cafeteria da Voice of Violin: balcão de mármore, café e doces, mesas junto à janela e vista noturna do lago.&quot;,
+    pins: [
+      { label:&quot;Tomar café&quot;, sub:&quot;Cena ilustrativa&quot;, x:62.0, y:70.0, cls:&quot;hero&quot;, go:&quot;tomarcafe&quot; },
+      { label:&quot;Voltar à praça&quot;, sub:&quot;Lago e Teatro&quot;, x:78.0, y:22.0, cls:&quot;&quot;, go:&quot;lago&quot; },
+      { label:&quot;Voltar à cidade&quot;, sub:&quot;&quot;, x:18.0, y:22.0, cls:&quot;&quot;, go:&quot;cidade&quot; }
+    ]
+  },
+  aperto: {
+    title: &quot;Aperto de mão&quot;,
+    sub: &quot;Cena ilustrativa na sala da Direção&quot;,
+    img: &quot;assets/villa_aperto_de_mao.jpg&quot;,
+    info: &quot;Cena ilustrativa de um aperto de mão. As figuras não são fotos aprovadas do Felix nem da Katharina.&quot;,
+    pins: [
+      { label:&quot;Abraço&quot;, sub:&quot;Cena ilustrativa&quot;, x:80.0, y:30.0, cls:&quot;&quot;, go:&quot;abraco&quot; },
+      { label:&quot;Tomar café&quot;, sub:&quot;Cena ilustrativa&quot;, x:80.0, y:62.0, cls:&quot;&quot;, go:&quot;tomarcafe&quot; },
+      { label:&quot;Voltar à Direção&quot;, sub:&quot;&quot;, x:16.0, y:24.0, cls:&quot;&quot;, go:&quot;direcao&quot; }
+    ]
+  },
+  abraco: {
+    title: &quot;Abraço&quot;,
+    sub: &quot;Cena ilustrativa na sala da Direção&quot;,
+    img: &quot;assets/villa_abraco.jpg&quot;,
+    info: &quot;Cena ilustrativa de um abraço. As figuras não são fotos aprovadas do Felix nem da Katharina.&quot;,
+    pins: [
+      { label:&quot;Aperto de mão&quot;, sub:&quot;Cena ilustrativa&quot;, x:80.0, y:30.0, cls:&quot;&quot;, go:&quot;aperto&quot; },
+      { label:&quot;Tomar café&quot;, sub:&quot;Cena ilustrativa&quot;, x:80.0, y:62.0, cls:&quot;&quot;, go:&quot;tomarcafe&quot; },
+      { label:&quot;Voltar à Direção&quot;, sub:&quot;&quot;, x:16.0, y:24.0, cls:&quot;&quot;, go:&quot;direcao&quot; }
+    ]
+  },
+  tomarcafe: {
+    title: &quot;Tomar café&quot;,
+    sub: &quot;Cena ilustrativa na Cafeteria da Voice of Violin&quot;,
+    img: &quot;assets/villa_tomar_cafe.jpg&quot;,
+    info: &quot;Cena ilustrativa de duas pessoas tomando café na cafeteria. As figuras não são fotos aprovadas do Felix nem da Katharina.&quot;,
+    pins: [
+      { label:&quot;Cafeteria&quot;, sub:&quot;Voice of Violin&quot;, x:50.0, y:22.0, cls:&quot;&quot;, go:&quot;cafeteria&quot; },
+      { label:&quot;Aperto de mão&quot;, sub:&quot;Cena ilustrativa&quot;, x:86.0, y:30.0, cls:&quot;&quot;, go:&quot;aperto&quot; },
+      { label:&quot;Abraço&quot;, sub:&quot;Cena ilustrativa&quot;, x:64.0, y:33.0, cls:&quot;&quot;, go:&quot;abraco&quot; }
+    ]
+  },
+  lago: {
+    title: &quot;O Lago e Praça · Vila de Eventos&quot;,
+    sub: &quot;Espelho d&#x27;água, Vila Café e fachada do Teatro&quot;,
+    img: &quot;assets/villa_foto_lago.jpg&quot;,
+    info: &quot;Praça à beira do lago ao entardecer: Vila Café à esquerda, espelho d&#x27;água e acesso principal ao Teatro.&quot;,
+    pins: [
+      { label:&quot;Entrar: Teatro&quot;, sub:&quot;Concerto Voice of Violin&quot;, x:54.8, y:46.5, cls:&quot;hero&quot;, go:&quot;teatro&quot; },
+      { label:&quot;Cafeteria&quot;, sub:&quot;Voice of Violin&quot;, x:12.5, y:56.0, cls:&quot;&quot;, go:&quot;cafeteria&quot; },
+      { label:&quot;Ir para a Villa&quot;, sub:&quot;20 agentes e Direção&quot;, x:85.0, y:48.0, cls:&quot;&quot;, go:&quot;cidade&quot; }
+    ]
+  }
+};
+
+const ALIAS = {
+  all: &quot;cidade&quot;, cidade: &quot;cidade&quot;,
+  biros: &quot;biros&quot;, terreo: &quot;biros&quot;, agencia: &quot;biros&quot;, reuniao: &quot;biros&quot;, andar: &quot;biros&quot;,
+  direcao: &quot;direcao&quot;,
+  teatro: &quot;teatro&quot;, concerto: &quot;teatro&quot;,
+  atelie: &quot;atelie&quot;, estudio: &quot;atelie&quot;, exposicao: &quot;atelie&quot;,
+  lago: &quot;lago&quot;, praca: &quot;lago&quot;, cafe: &quot;cafeteria&quot;, cafeteria: &quot;cafeteria&quot;,
+  aperto: &quot;aperto&quot;, mao: &quot;aperto&quot;, abraco: &quot;abraco&quot;, tomarcafe: &quot;tomarcafe&quot;, cafejunto: &quot;tomarcafe&quot;
+};
+
+let currentScene = &quot;cidade&quot;;
+let zoom = 1, panX = 0, panY = 0;
+let dragging = false, startX = 0, startY = 0;
+
+const viewport = document.getElementById(&quot;viewport&quot;);
+const canvasWrap = document.getElementById(&quot;canvasWrap&quot;);
+const photoImg = document.getElementById(&quot;photoImg&quot;);
+const photoTint = document.getElementById(&quot;photoTint&quot;);
+const hotspotsEl = document.getElementById(&quot;hotspots&quot;);
+const sceneTitle = document.getElementById(&quot;sceneTitle&quot;);
+const sceneSub = document.getElementById(&quot;sceneSub&quot;);
+const infoPill = document.getElementById(&quot;infoPill&quot;);
+
+function applyTransform(){
+  const maxPanX = (zoom - 1) * viewport.clientWidth * 0.48;
+  const maxPanY = (zoom - 1) * viewport.clientHeight * 0.48;
+  panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+  panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+  canvasWrap.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
 }
-function layout(){
-  const iw = view.naturalWidth || 1920;
-  const ih = view.naturalHeight || 800;
-  const sw = stage.clientWidth, sh = stage.clientHeight;
-  const cover = Math.max(sw / iw, sh / ih);
-  const scale = cover * zoom;
-  const dw = iw * scale, dh = ih * scale;
-  const maxX = Math.max(0, (dw - sw) / 2);
-  const maxY = Math.max(0, (dh - sh) / 2);
-  panX = Math.max(-maxX, Math.min(maxX, panX));
-  panY = Math.max(-maxY, Math.min(maxY, panY));
-  view.style.width = dw + &quot;px&quot;;
-  view.style.height = dh + &quot;px&quot;;
-  view.style.transform = &quot;translate(calc(-50% + &quot; + panX + &quot;px), calc(-50% + &quot; + panY + &quot;px))&quot;;
-  const nearDoor = room === &quot;praca&quot; &amp;&amp; zoom &gt; 1.45;
-  enter.style.display = nearDoor ? &quot;block&quot; : &quot;none&quot;;
-  enter.textContent = &quot;Entrar: Teatro&quot;;
+
+function resetView(){
+  zoom = 1; panX = 0; panY = 0;
+  applyTransform();
 }
-function setRoom(name, keep){
-  if (!rooms[name]) return;
-  room = name;
-  document.querySelectorAll(&quot;#tabs button&quot;).forEach(b =&gt; b.classList.toggle(&quot;on&quot;, b.dataset.room === name));
-  hint.textContent = rooms[name].hint;
-  if (!keep) { zoom = 1; panX = 0; panY = 0; }
-  view.onload = () =&gt; {
-    layout();
-    if (!keep &amp;&amp; name === &quot;praca&quot; &amp;&amp; stage.clientWidth &lt; 700) {
-      panX = -stage.clientWidth * 0.28;
-      layout();
+
+function loadScene(key){
+  const k = ALIAS[key] || &quot;cidade&quot;;
+  currentScene = k;
+  const sc = SCENES[k];
+  sceneTitle.textContent = sc.title;
+  sceneSub.textContent = sc.sub;
+  infoPill.textContent = sc.info;
+  photoImg.style.opacity = &quot;0.65&quot;;
+  let shared = null; try { shared = window.parent &amp;&amp; window.parent.__VILLA_IMGS; } catch(e) {}
+  photoImg.src = (shared &amp;&amp; shared[sc.img]) ? shared[sc.img] : sc.img;
+  photoImg.onload = () =&gt; { photoImg.style.opacity = &quot;1&quot;; };
+  resetView();
+
+  document.querySelectorAll(&quot;.locBtn&quot;).forEach(b =&gt; b.classList.toggle(&quot;active&quot;, b.dataset.scene === k));
+
+  hotspotsEl.innerHTML = &quot;&quot;;
+  sc.pins.forEach(p =&gt; {
+    const el = document.createElement(&quot;div&quot;);
+    el.className = &quot;pin &quot; + (p.cls || &quot;&quot;);
+    el.style.left = p.x + &quot;%&quot;;
+    el.style.top = p.y + &quot;%&quot;;
+    el.dataset.go = p.go || &quot;&quot;;
+    el.innerHTML = `&lt;span class=&quot;tag&quot;&gt;${p.label}${p.sub ? &#x27;&lt;span class=&quot;sub&quot;&gt;&#x27; + p.sub + &#x27;&lt;/span&gt;&#x27; : &#x27;&#x27;}&lt;/span&gt;&lt;span class=&quot;stem&quot;&gt;&lt;/span&gt;&lt;span class=&quot;dot&quot;&gt;&lt;/span&gt;`;
+    el.addEventListener(&quot;click&quot;, (ev) =&gt; {
+      ev.stopPropagation();
+      hotspotsEl.querySelectorAll(&quot;.pin&quot;).forEach(x =&gt; x.classList.remove(&quot;selected&quot;));
+      el.classList.add(&quot;selected&quot;);
+      if (p.desk) {
+        infoPill.textContent = p.label + (p.role ? &quot; · &quot; + p.role : &quot;&quot;) + &quot; — mesa selecionada nos Birôs abaixo.&quot;;
+        try { window.parent.postMessage({ type: &quot;villa:selectDesk&quot;, name: p.desk }, &quot;*&quot;); } catch(e){}
+      }
+      if (p.section) {
+        try { window.parent.postMessage({ type: &quot;villa:goSection&quot;, section: p.section }, &quot;*&quot;); } catch(e){}
+      }
+      if (p.go) {
+        loadScene(p.go);
+      }
+    });
+    hotspotsEl.appendChild(el);
+  });
+  scheduleFitLabels();
+}
+
+
+/* Mantem as etiquetas inteiras dentro da foto em telas estreitas (celular), nos tres idiomas. */
+function fitLabels(){
+  const box = photoBox.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const pins = [...hotspotsEl.querySelectorAll(&quot;.pin&quot;)];
+  pins.forEach(pin =&gt; { pin.style.transition = &quot;none&quot;; pin.style.setProperty(&quot;--dx&quot;, &quot;0px&quot;); pin.style.setProperty(&quot;--dy&quot;, &quot;0px&quot;); pin.classList.remove(&quot;below&quot;); });
+  void photoBox.offsetHeight;
+  if (box.width &gt; 860) return;
+  const tcEl = document.querySelector(&quot;.titleCard&quot;);
+  const toolsEl = document.querySelector(&quot;.tools&quot;);
+  const tc = tcEl ? tcEl.getBoundingClientRect() : null;
+  const tools = toolsEl ? toolsEl.getBoundingClientRect() : null;
+  const hit = (a, b) =&gt; b &amp;&amp; b.width &gt; 0 &amp;&amp; a.left &lt; b.right + 2 &amp;&amp; a.right &gt; b.left - 2 &amp;&amp; a.top &lt; b.bottom + 2 &amp;&amp; a.bottom &gt; b.top - 2;
+  const M = 5;
+  pins.forEach(pin =&gt; {
+    const tag = pin.querySelector(&quot;.tag&quot;);
+    if (!tag) return;
+    let tr = tag.getBoundingClientRect();
+    const covered = (tc &amp;&amp; hit(tr, tc)) || (tools &amp;&amp; hit(tr, tools)) || tr.top &lt; box.top + 2;
+    if (covered &amp;&amp; pin.dataset.go === &quot;direcao&quot; &amp;&amp; currentScene === &quot;cidade&quot;) {
+      pin.classList.add(&quot;below&quot;);
+      tr = tag.getBoundingClientRect();
     }
-  };
-  view.src = imgUrl(rooms[name].src);
-  if (view.complete) layout();
+    let dy = 0;
+    if (tc &amp;&amp; hit(tr, tc)) dy = Math.max(dy, tc.bottom + 3 - tr.top);
+    if (tools &amp;&amp; hit(tr, tools)) dy = Math.max(dy, tools.bottom + 3 - tr.top);
+    if (tr.top + dy &lt; box.top + 2) dy = box.top + 2 - tr.top;
+    if (dy) { pin.style.setProperty(&quot;--dy&quot;, dy + &quot;px&quot;); tr = tag.getBoundingClientRect(); }
+    let dx = 0;
+    if (tr.right &gt; box.right - M) dx = (box.right - M) - tr.right;
+    if (tr.left + dx &lt; box.left + M) dx = (box.left + M) - tr.left;
+    if (dx) pin.style.setProperty(&quot;--dx&quot;, dx + &quot;px&quot;);
+  });
+  // Separa etiquetas que ficaram umas sobre as outras (empurra a de baixo para baixo).
+  for (let pass = 0; pass &lt; 4; pass++) {
+    const items = pins.map(pin =&gt; ({ pin, tag: pin.querySelector(&quot;.tag&quot;) })).filter(o =&gt; o.tag);
+    items.sort((a, b) =&gt; a.tag.getBoundingClientRect().top - b.tag.getBoundingClientRect().top);
+    for (let i = 0; i &lt; items.length; i++) {
+      for (let j = i + 1; j &lt; items.length; j++) {
+        const a = items[i].tag.getBoundingClientRect();
+        const b = items[j].tag.getBoundingClientRect();
+        const overlapX = a.left &lt; b.right - 1 &amp;&amp; a.right &gt; b.left + 1;
+        const overlapY = a.top &lt; b.bottom + 2 &amp;&amp; a.bottom &gt; b.top - 2;
+        if (overlapX &amp;&amp; overlapY) {
+          const shift = a.bottom + 3 - b.top;
+          const cur = parseFloat(items[j].pin.style.getPropertyValue(&quot;--dy&quot;)) || 0;
+          items[j].pin.style.setProperty(&quot;--dy&quot;, (cur + shift) + &quot;px&quot;);
+        }
+      }
+    }
+  }
+  void photoBox.offsetHeight;
+  pins.forEach(pin =&gt; { pin.style.transition = &quot;&quot;; });
 }
-function go(dir){
-  const step = 46;
-  if (dir === &quot;frente&quot;) zoom = Math.min(2.8, zoom + 0.18);
-  if (dir === &quot;tras&quot;) zoom = Math.max(1, zoom - 0.18);
-  if (dir === &quot;esquerda&quot;) panX += step;
-  if (dir === &quot;direita&quot;) panX -= step;
-  layout();
+let fitTimer = null;
+function scheduleFitLabels(){
+  requestAnimationFrame(() =&gt; requestAnimationFrame(fitLabels));
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitLabels, 350);
 }
-document.querySelectorAll(&quot;#pad button&quot;).forEach(b =&gt; {
-  const hold = () =&gt; { go(b.dataset.move); };
-  b.addEventListener(&quot;click&quot;, hold);
+window.addEventListener(&quot;resize&quot;, scheduleFitLabels);
+window.addEventListener(&quot;load&quot;, scheduleFitLabels);
+if (document.fonts &amp;&amp; document.fonts.ready) document.fonts.ready.then(scheduleFitLabels);
+new MutationObserver(scheduleFitLabels).observe(hotspotsEl, { subtree: true, childList: true, characterData: true });
+
+// Time of day lighting grading
+const timeSlider = document.getElementById(&quot;timeSlider&quot;);
+const timeLabel = document.getElementById(&quot;timeLabel&quot;);
+function applyTime(val){
+  const h = Math.floor(val);
+  const m = (val % 1) ? &quot;30&quot; : &quot;00&quot;;
+  timeLabel.textContent = (h === 24 ? &quot;00&quot; : String(h).padStart(2, &quot;0&quot;)) + &quot;:&quot; + m;
+  // 18:00 = warm golden dusk, 21:00 = native crisp blue-hour night, 24:00 = deep midnight
+  if (val &lt;= 19.5) {
+    const t = (19.5 - val) / 1.5; // 0..1
+    photoImg.style.filter = `brightness(${(1 + t*0.12).toFixed(2)}) saturate(${(1 + t*0.14).toFixed(2)}) sepia(${(t*0.14).toFixed(2)})`;
+    photoTint.style.background = `radial-gradient(ellipse at 50% 45%, rgba(255,190,110,${(t*0.09).toFixed(2)}) 0%, rgba(12,10,24,.32) 100%)`;
+  } else if (val &gt;= 22) {
+    const t = (val - 22) / 2; // 0..1
+    photoImg.style.filter = `brightness(${(1 - t*0.18).toFixed(2)}) contrast(${(1 + t*0.08).toFixed(2)}) saturate(${(1 - t*0.08).toFixed(2)})`;
+    photoTint.style.background = `radial-gradient(ellipse at 50% 45%, rgba(8,14,34,${(t*0.14).toFixed(2)}) 0%, rgba(2,4,12,.58) 100%)`;
+  } else {
+    photoImg.style.filter = &quot;none&quot;;
+    photoTint.style.background = &quot;radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(5,8,18,.38) 100%)&quot;;
+  }
+}
+timeSlider.addEventListener(&quot;input&quot;, () =&gt; applyTime(parseFloat(timeSlider.value)));
+document.getElementById(&quot;btnAgora&quot;).addEventListener(&quot;click&quot;, () =&gt; {
+  timeSlider.value = &quot;21&quot;;
+  applyTime(21);
 });
-document.querySelectorAll(&quot;#tabs button&quot;).forEach(b =&gt; b.addEventListener(&quot;click&quot;, () =&gt; setRoom(b.dataset.room)));
-enter.addEventListener(&quot;click&quot;, () =&gt; {
-  fade.style.opacity = &quot;1&quot;;
-  setTimeout(() =&gt; { setRoom(&quot;teatro&quot;); fade.style.opacity = &quot;0&quot;; }, 280);
+
+// Pan &amp; zoom
+document.getElementById(&quot;btnZoomIn&quot;).addEventListener(&quot;click&quot;, () =&gt; { zoom = Math.min(2.4, +(zoom + 0.28).toFixed(2)); applyTransform(); });
+document.getElementById(&quot;btnZoomOut&quot;).addEventListener(&quot;click&quot;, () =&gt; { zoom = Math.max(1, +(zoom - 0.28).toFixed(2)); applyTransform(); });
+document.getElementById(&quot;btnReset&quot;).addEventListener(&quot;click&quot;, resetView);
+viewport.addEventListener(&quot;wheel&quot;, (e) =&gt; {
+  e.preventDefault();
+  zoom = Math.max(1, Math.min(2.4, +(zoom + (e.deltaY &lt; 0 ? 0.16 : -0.16)).toFixed(2)));
+  applyTransform();
+}, { passive: false });
+viewport.addEventListener(&quot;mousedown&quot;, (e) =&gt; {
+  if (zoom &lt;= 1) return;
+  dragging = true; viewport.classList.add(&quot;dragging&quot;);
+  startX = e.clientX - panX; startY = e.clientY - panY;
 });
-stage.addEventListener(&quot;pointerdown&quot;, e =&gt; { dragging = true; lx = e.clientX; ly = e.clientY; stage.setPointerCapture(e.pointerId); });
-stage.addEventListener(&quot;pointermove&quot;, e =&gt; {
+window.addEventListener(&quot;mousemove&quot;, (e) =&gt; {
   if (!dragging) return;
-  panX += e.clientX - lx;
-  panY += e.clientY - ly;
-  lx = e.clientX; ly = e.clientY;
-  layout();
+  panX = e.clientX - startX; panY = e.clientY - startY;
+  applyTransform();
 });
-stage.addEventListener(&quot;pointerup&quot;, () =&gt; dragging = false);
-stage.addEventListener(&quot;wheel&quot;, e =&gt; { e.preventDefault(); go(e.deltaY &lt; 0 ? &quot;frente&quot; : &quot;tras&quot;); }, {passive:false});
-window.addEventListener(&quot;keydown&quot;, e =&gt; {
-  if (e.key === &quot;ArrowUp&quot; || e.key === &quot;w&quot;) go(&quot;frente&quot;);
-  if (e.key === &quot;ArrowDown&quot; || e.key === &quot;s&quot;) go(&quot;tras&quot;);
-  if (e.key === &quot;ArrowLeft&quot; || e.key === &quot;a&quot;) go(&quot;esquerda&quot;);
-  if (e.key === &quot;ArrowRight&quot; || e.key === &quot;d&quot;) go(&quot;direita&quot;);
+window.addEventListener(&quot;mouseup&quot;, () =&gt; { dragging = false; viewport.classList.remove(&quot;dragging&quot;); });
+
+// Buttons
+document.querySelectorAll(&quot;.locBtn&quot;).forEach(b =&gt; b.addEventListener(&quot;click&quot;, () =&gt; loadScene(b.dataset.scene)));
+document.getElementById(&quot;btnLabels&quot;).addEventListener(&quot;click&quot;, function(){
+  document.body.classList.toggle(&quot;nolabels&quot;);
+  this.classList.toggle(&quot;active&quot;, !document.body.classList.contains(&quot;nolabels&quot;));
 });
-window.addEventListener(&quot;resize&quot;, layout);
-window.addEventListener(&quot;message&quot;, e =&gt; {
-  if (e.data &amp;&amp; e.data.villaRoom) setRoom(e.data.villaRoom);
+document.getElementById(&quot;btnFull&quot;).addEventListener(&quot;click&quot;, () =&gt; {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(()=&gt;{});
+  else document.exitFullscreen?.().catch(()=&gt;{});
 });
-const start = new URLSearchParams(location.search).get(&quot;room&quot;) || &quot;praca&quot;;
-setRoom(start);
+document.getElementById(&quot;btn3d&quot;).addEventListener(&quot;click&quot;, function(){
+  const on = document.body.classList.toggle(&quot;mode3d&quot;);
+  this.classList.toggle(&quot;active&quot;, on);
+  if (on) {
+    const f = document.getElementById(&quot;classic3d&quot;);
+    if (!f.src) { infoPill.textContent = &quot;Modo 3D clássico fica na pasta completa no computador; aqui todas as vistas fotográficas funcionam offline.&quot;; document.body.classList.remove(&quot;mode3d&quot;); this.classList.remove(&quot;active&quot;); }
+  }
+});
+
+// Listen for parent scene switches (works in both normal iframe and srcdoc)
+window.addEventListener(&quot;message&quot;, (ev) =&gt; {
+  if (ev.data &amp;&amp; ev.data.type === &quot;villa:setView&quot; &amp;&amp; ev.data.view) {
+    loadScene(ev.data.view);
+  }
+});
+
+// Init from URL query or inline srcdoc flags
+const params = new URLSearchParams(location.search);
+if (params.get(&quot;embed&quot;) === &quot;1&quot; || window.__VILLA_EMBED) document.body.classList.add(&quot;embed&quot;);
+loadScene(params.get(&quot;view&quot;) || window.__VILLA_INIT_VIEW || &quot;cidade&quot;);
+applyTime(21);
+window.__villaReady = true;
 &lt;/script&gt;
+
+&lt;script&gt;
+/* Idioma da Casa 3D: recebe villa:setLang da Villa (pt, de, en). Padrão: português. */
+(function(){
+  const D = {
+    &quot;Villa Voice of Violin · Passeio Fotográfico&quot;: [&quot;Villa Voice of Violin · Fotografischer Rundgang&quot;, &quot;Villa Voice of Violin · Photographic tour&quot;],
+    &quot;Modo 3D clássico&quot;: [&quot;Klassischer 3D-Modus&quot;, &quot;Classic 3D mode&quot;],
+    &quot;Villa Voice of Violin · A cidade à noite&quot;: [&quot;Villa Voice of Violin · Die Stadt bei Nacht&quot;, &quot;Villa Voice of Violin · The city at night&quot;],
+    &quot;Escolha um ambiente abaixo ou toque nos pontos da imagem&quot;: [&quot;Wählen Sie unten einen Raum oder tippen Sie auf die Punkte im Bild&quot;, &quot;Choose a room below or tap the points on the image&quot;],
+    &quot;Escolha um ambiente abaixo ou toque nos pontos da Villa&quot;: [&quot;Wählen Sie unten einen Raum oder tippen Sie auf die Punkte der Villa&quot;, &quot;Choose a room below or tap the points of the Villa&quot;],
+    &quot;Nomes&quot;: [&quot;Namen&quot;, &quot;Names&quot;],
+    &quot;Enquadrar&quot;: [&quot;Einpassen&quot;, &quot;Fit view&quot;],
+    &quot;Ampliar&quot;: [&quot;Vollbild&quot;, &quot;Fullscreen&quot;],
+    &quot;3D clássico&quot;: [&quot;3D klassisch&quot;, &quot;Classic 3D&quot;],
+    &quot;Agora&quot;: [&quot;Jetzt&quot;, &quot;Now&quot;],
+    &quot;Hora da noite&quot;: [&quot;Uhrzeit am Abend&quot;, &quot;Evening hour&quot;],
+    &quot;Aproximar&quot;: [&quot;Vergrößern&quot;, &quot;Zoom in&quot;],
+    &quot;Afastar&quot;: [&quot;Verkleinern&quot;, &quot;Zoom out&quot;],
+    &quot;Cidade à noite junto ao lago · Direção no último andar com Felix e Katharina.&quot;: [&quot;Stadt bei Nacht am See · Direktion im obersten Stock mit Felix und Katharina.&quot;, &quot;City at night by the lake · Direction on the top floor with Felix and Katharina.&quot;],
+    &quot;Cidade europeia à noite junto ao lago · Salão de concertos com cúpula, torre do relógio, ateliê, 20 birôs e Direção no último andar.&quot;: [&quot;Europäische Stadt bei Nacht am See · Konzertsaal mit Kuppel, Uhrturm, Atelier, 20 Büros und Direktion im obersten Stock.&quot;, &quot;European city at night by the lake · Concert hall with dome, clock tower, atelier, 20 offices and the Direction on the top floor.&quot;],
+    &quot;A vila&quot;: [&quot;Das Dorf&quot;, &quot;The village&quot;],
+    &quot;Birôs · 20 agentes&quot;: [&quot;Büros · 20 Agentinnen&quot;, &quot;Offices · 20 agents&quot;],
+    &quot;Direção · Felix e Katharina&quot;: [&quot;Direktion · Felix und Katharina&quot;, &quot;Direction · Felix and Katharina&quot;],
+    &quot;Sala de concerto&quot;: [&quot;Konzertsaal&quot;, &quot;Concert hall&quot;],
+    &quot;Ateliê de figurino&quot;: [&quot;Kostümatelier&quot;, &quot;Costume atelier&quot;],
+    &quot;Cafeteria&quot;: [&quot;Café&quot;, &quot;Café&quot;],
+    &quot;O lago e praça&quot;: [&quot;See und Platz&quot;, &quot;Lake and square&quot;],
+    &quot;Aperto de mão&quot;: [&quot;Handschlag&quot;, &quot;Handshake&quot;],
+    &quot;Abraço&quot;: [&quot;Umarmung&quot;, &quot;Hug&quot;],
+    &quot;Tomar café&quot;: [&quot;Kaffee trinken&quot;, &quot;Have coffee&quot;],
+    &quot;Último andar&quot;: [&quot;Oberstes Stockwerk&quot;, &quot;Top floor&quot;],
+    &quot;Andares de booking&quot;: [&quot;Booking-Etagen&quot;, &quot;Booking floors&quot;],
+    &quot;Voice of Violin&quot;: [&quot;Voice of Violin&quot;, &quot;Voice of Violin&quot;],
+    &quot;Katharina Garrard&quot;: [&quot;Katharina Garrard&quot;, &quot;Katharina Garrard&quot;],
+    &quot;Vila de Eventos&quot;: [&quot;Event-Dorf&quot;, &quot;Event Village&quot;],
+    &quot;Birôs dos agentes · 20 mesas&quot;: [&quot;Büros der Agentinnen · 20 Tische&quot;, &quot;Agents&#x27; offices · 20 desks&quot;],
+    &quot;Toque no nome de qualquer agente para abrir o birô correspondente&quot;: [&quot;Tippen Sie auf den Namen einer Agentin, um ihr Büro zu öffnen&quot;, &quot;Tap any agent&#x27;s name to open the matching office&quot;],
+    &quot;Andar das 20 agentes de booking com vista panorâmica para o lago, a cúpula e a torre do relógio. Toque em um nome para ver o birô.&quot;: [&quot;Etage der 20 Booking-Agentinnen mit Panoramablick auf den See, die Kuppel und den Uhrturm. Tippen Sie auf einen Namen, um das Büro zu sehen.&quot;, &quot;Floor of the 20 booking agents with a panoramic view of the lake, the dome and the clock tower. Tap a name to see the office.&quot;],
+    &quot;Último andar da Villa com vista panorâmica para o lago&quot;: [&quot;Oberstes Stockwerk der Villa mit Panoramablick auf den See&quot;, &quot;Top floor of the Villa with a panoramic view of the lake&quot;],
+    &quot;Sala da Direção · Felix (Booking e envios) e Katharina Garrard (A artista e a palavra final).&quot;: [&quot;Raum der Direktion · Felix (Booking und Versand) und Katharina Garrard (Die Künstlerin und das letzte Wort).&quot;, &quot;Direction room · Felix (Booking and sending) and Katharina Garrard (The artist and the final word).&quot;],
+    &quot;Booking e envios&quot;: [&quot;Booking und Versand&quot;, &quot;Booking and sending&quot;],
+    &quot;A artista e a palavra final&quot;: [&quot;Die Künstlerin und das letzte Wort&quot;, &quot;The artist and the final word&quot;],
+    &quot;Sala de Concerto · Voice of Violin&quot;: [&quot;Konzertsaal · Voice of Violin&quot;, &quot;Concert Hall · Voice of Violin&quot;],
+    &quot;Palco de gala · Katharina Garrard&quot;: [&quot;Galabühne · Katharina Garrard&quot;, &quot;Gala stage · Katharina Garrard&quot;],
+    &quot;Teatro de concertos da Villa: palco de madeira acústica, cortinas vinho, piano de cauda e apresentação Voice of Violin.&quot;: [&quot;Konzerttheater der Villa: Bühne aus akustischem Holz, weinrote Vorhänge, Flügel und die Aufführung Voice of Violin.&quot;, &quot;The Villa&#x27;s concert theatre: acoustic wooden stage, burgundy curtains, grand piano and the Voice of Violin performance.&quot;],
+    &quot;Voice of Violin · palco&quot;: [&quot;Voice of Violin · Bühne&quot;, &quot;Voice of Violin · stage&quot;],
+    &quot;Voltar à cidade&quot;: [&quot;Zurück zur Stadt&quot;, &quot;Back to the city&quot;],
+    &quot;Ateliê de figurino · Katharina Garrard&quot;: [&quot;Kostümatelier · Katharina Garrard&quot;, &quot;Costume atelier · Katharina Garrard&quot;],
+    &quot;Figurinos de palco da Katharina&quot;: [&quot;Bühnenkostüme der Katharina&quot;, &quot;Katharina&#x27;s stage costumes&quot;],
+    &quot;Pavilhão de vidro junto ao lago: figurinos de gala em vinho, azul-noite e dourado preparados para a turnê 2027/28.&quot;: [&quot;Glaspavillon am See: Galakostüme in Weinrot, Nachtblau und Gold, vorbereitet für die Tournee 2027/28.&quot;, &quot;Glass pavilion by the lake: gala costumes in burgundy, night blue and gold, prepared for the 2027/28 tour.&quot;],
+    &quot;Stella · olhar de moda&quot;: [&quot;Stella · Modeblick&quot;, &quot;Stella · fashion eye&quot;],
+    &quot;Figurinos e kits por show&quot;: [&quot;Kostüme und Kits pro Auftritt&quot;, &quot;Costumes and kits per show&quot;],
+    &quot;Cafeteria · Voice of Violin&quot;: [&quot;Café · Voice of Violin&quot;, &quot;Café · Voice of Violin&quot;],
+    &quot;Café junto ao lago, antes do concerto&quot;: [&quot;Café am See, vor dem Konzert&quot;, &quot;Café by the lake, before the concert&quot;],
+    &quot;Cafeteria da Voice of Violin: balcão de mármore, café e doces, mesas junto à janela e vista noturna do lago.&quot;: [&quot;Café der Voice of Violin: Marmortheke, Kaffee und Gebäck, Tische am Fenster und nächtlicher Blick auf den See.&quot;, &quot;Voice of Violin café: marble counter, coffee and pastries, tables by the window and a night view of the lake.&quot;],
+    &quot;Voltar à praça&quot;: [&quot;Zurück zum Platz&quot;, &quot;Back to the square&quot;],
+    &quot;Lago e Teatro&quot;: [&quot;See und Theater&quot;, &quot;Lake and Theatre&quot;],
+    &quot;O Lago e Praça · Vila de Eventos&quot;: [&quot;See und Platz · Event-Dorf&quot;, &quot;Lake and Square · Event Village&quot;],
+    &quot;Espelho d&#x27;água, Vila Café e fachada do Teatro&quot;: [&quot;Wasserfläche, Vila Café und Theaterfassade&quot;, &quot;Reflecting pool, Vila Café and theatre facade&quot;],
+    &quot;Praça à beira do lago ao entardecer: Vila Café à esquerda, espelho d&#x27;água e acesso principal ao Teatro.&quot;: [&quot;Platz am Seeufer in der Abenddämmerung: Vila Café links, Wasserfläche und Haupteingang zum Theater.&quot;, &quot;Square by the lake at dusk: Vila Café on the left, reflecting pool and main entrance to the Theatre.&quot;],
+    &quot;Entrar: Teatro&quot;: [&quot;Eintreten: Theater&quot;, &quot;Enter: Theatre&quot;],
+    &quot;Concerto Voice of Violin&quot;: [&quot;Konzert Voice of Violin&quot;, &quot;Voice of Violin concert&quot;],
+    &quot;Ir para a Villa&quot;: [&quot;Zur Villa&quot;, &quot;Go to the Villa&quot;],
+    &quot;20 agentes e Direção&quot;: [&quot;20 Agentinnen und Direktion&quot;, &quot;20 agents and Direction&quot;],
+    &quot;Cena ilustrativa&quot;: [&quot;Illustrative Szene&quot;, &quot;Illustrative scene&quot;],
+    &quot;Cena ilustrativa na sala da Direção&quot;: [&quot;Illustrative Szene im Raum der Direktion&quot;, &quot;Illustrative scene in the Direction room&quot;],
+    &quot;Cena ilustrativa na Cafeteria da Voice of Violin&quot;: [&quot;Illustrative Szene im Café der Voice of Violin&quot;, &quot;Illustrative scene in the Voice of Violin café&quot;],
+    &quot;Cena ilustrativa de um aperto de mão. As figuras não são fotos aprovadas do Felix nem da Katharina.&quot;: [&quot;Illustrative Szene eines Handschlags. Die Figuren sind keine freigegebenen Fotos von Felix oder Katharina.&quot;, &quot;Illustrative scene of a handshake. The figures are not approved photos of Felix or Katharina.&quot;],
+    &quot;Cena ilustrativa de um abraço. As figuras não são fotos aprovadas do Felix nem da Katharina.&quot;: [&quot;Illustrative Szene einer Umarmung. Die Figuren sind keine freigegebenen Fotos von Felix oder Katharina.&quot;, &quot;Illustrative scene of a hug. The figures are not approved photos of Felix or Katharina.&quot;],
+    &quot;Cena ilustrativa de duas pessoas tomando café na cafeteria. As figuras não são fotos aprovadas do Felix nem da Katharina.&quot;: [&quot;Illustrative Szene von zwei Personen beim Kaffee im Café. Die Figuren sind keine freigegebenen Fotos von Felix oder Katharina.&quot;, &quot;Illustrative scene of two people having coffee in the café. The figures are not approved photos of Felix or Katharina.&quot;],
+    &quot;Voltar à Direção&quot;: [&quot;Zurück zur Direktion&quot;, &quot;Back to the Direction&quot;],
+    &quot;Teatros &amp; cabaré&quot;: [&quot;Theater &amp; Kabarett&quot;, &quot;Theatres &amp; cabaret&quot;],
+    &quot;Salas de concerto, igrejas &amp; séries&quot;: [&quot;Konzertsäle, Kirchen &amp; Reihen&quot;, &quot;Concert halls, churches &amp; series&quot;],
+    &quot;Castelos, termas &amp; museus&quot;: [&quot;Schlösser, Kurhäuser &amp; Museen&quot;, &quot;Castles, spa houses &amp; museums&quot;],
+    &quot;Salões &amp; Stadthallen&quot;: [&quot;Säle &amp; Stadthallen&quot;, &quot;Halls &amp; city halls&quot;],
+    &quot;Casas de cultura (prioridade A e B)&quot;: [&quot;Kulturhäuser (Priorität A und B)&quot;, &quot;Cultural centres (priority A and B)&quot;],
+    &quot;Agente de booking&quot;: [&quot;Booking-Agentin&quot;, &quot;Booking agent&quot;],
+    &quot;Confirmação de e-mails e base&quot;: [&quot;Bestätigung von E-Mails und Datenbank&quot;, &quot;Email confirmation and database&quot;],
+    &quot;Modo 3D clássico fica na pasta completa no computador; aqui todas as vistas fotográficas funcionam offline.&quot;: [&quot;Der klassische 3D-Modus liegt im vollständigen Ordner am Computer; hier funktionieren alle fotografischen Ansichten offline.&quot;, &quot;Classic 3D mode stays in the full folder on the computer; here all photographic views work offline.&quot;]
+  };
+  const SUFFIX_PT = &quot; — mesa selecionada nos Birôs abaixo.&quot;;
+  const SUFFIX = { de: &quot; — Tisch unten in den Büros ausgewählt.&quot;, en: &quot; — desk selected in the offices below.&quot; };
+  let lang = &quot;pt&quot;;
+  const IDX = { de: 0, en: 1 };
+  function tr(s){
+    if (lang === &quot;pt&quot; || !s) return s;
+    const key = s.trim();
+    if (!key) return s;
+    const hit = D[key];
+    if (hit) return s.replace(key, hit[IDX[lang]]);
+    if (key.endsWith(SUFFIX_PT)) {
+      const head = key.slice(0, -SUFFIX_PT.length);
+      const parts = head.split(&quot; · &quot;).map(p =&gt; { const h = D[p.trim()]; return h ? h[IDX[lang]] : p; });
+      return s.replace(key, parts.join(&quot; · &quot;) + SUFFIX[lang]);
+    }
+    return s;
+  }
+  const state = new WeakMap();
+  function applyText(node){
+    const cur = node.nodeValue;
+    const st = state.get(node);
+    let src;
+    if (st &amp;&amp; cur === st.applied) src = st.src; else { src = cur; }
+    const out = tr(src);
+    state.set(node, { src: src, applied: out });
+    if (cur !== out) node.nodeValue = out;
+  }
+  const ATTRS = [&quot;title&quot;, &quot;alt&quot;, &quot;placeholder&quot;, &quot;aria-label&quot;];
+  const astate = new WeakMap();
+  function applyAttr(el, a){
+    if (!el.hasAttribute(a)) return;
+    const cur = el.getAttribute(a);
+    let m = astate.get(el); if (!m) { m = {}; astate.set(el, m); }
+    const st = m[a];
+    const src = (st &amp;&amp; cur === st.applied) ? st.src : cur;
+    const out = tr(src);
+    m[a] = { src: src, applied: out };
+    if (cur !== out) el.setAttribute(a, out);
+  }
+  function walk(root){
+    if (root.nodeType === 3) { applyText(root); return; }
+    if (root.nodeType !== 1 &amp;&amp; root.nodeType !== 9 &amp;&amp; root.nodeType !== 11) return;
+    if (root.nodeType === 1) {
+      const tag = root.tagName;
+      if (tag === &quot;SCRIPT&quot; || tag === &quot;STYLE&quot;) return;
+      ATTRS.forEach(a =&gt; applyAttr(root, a));
+    }
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let n;
+    while ((n = tw.nextNode())) {
+      if (n.nodeType === 3) {
+        const p = n.parentNode &amp;&amp; n.parentNode.tagName;
+        if (p === &quot;SCRIPT&quot; || p === &quot;STYLE&quot;) continue;
+        applyText(n);
+      } else {
+        ATTRS.forEach(a =&gt; applyAttr(n, a));
+      }
+    }
+  }
+  let busy = false;
+  const obs = new MutationObserver(muts =&gt; {
+    if (busy) return;
+    busy = true;
+    try {
+      muts.forEach(m =&gt; {
+        if (m.type === &quot;characterData&quot;) applyText(m.target);
+        else if (m.type === &quot;attributes&quot;) applyAttr(m.target, m.attributeName);
+        else m.addedNodes.forEach(nd =&gt; walk(nd));
+      });
+    } finally { busy = false; }
+  });
+  function setLang(l){
+    lang = (l === &quot;de&quot; || l === &quot;en&quot;) ? l : &quot;pt&quot;;
+    document.documentElement.lang = lang === &quot;pt&quot; ? &quot;pt-BR&quot; : lang;
+    busy = true;
+    try { walk(document.documentElement); if (document.title) {} } finally { busy = false; }
+    window.__villaLang = lang;
+    if (typeof scheduleFitLabels === &quot;function&quot;) scheduleFitLabels();
+  }
+  obs.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  window.addEventListener(&quot;message&quot;, ev =&gt; {
+    const d = ev.data;
+    if (d &amp;&amp; typeof d === &quot;object&quot; &amp;&amp; d.type === &quot;villa:setLang&quot;) setLang(d.lang);
+  });
+  // Ao carregar dentro da Villa, pede o idioma atual.
+  try {
+    if (window.parent &amp;&amp; window.parent !== window &amp;&amp; window.parent.__villaLang) setLang(window.parent.__villaLang);
+    else if (window.parent &amp;&amp; window.parent !== window) window.parent.postMessage({ type: &quot;villa:langRequest&quot; }, &quot;*&quot;);
+  } catch (e) {}
+  window.__villaSetLang = setLang;
+})();
+&lt;/script&gt;
+
+&lt;script&gt;
+(function(){
+  const lines = [
+    [&quot;Felix&quot;, &quot;Oi, Katharina, tudo bem? Queria falar com você sobre o show em Munique.&quot;],
+    [&quot;Katharina&quot;, &quot;Oi, Felix! Tudo ótimo, e você? Já estou contando os dias para 26 de fevereiro!&quot;],
+    [&quot;Felix&quot;, &quot;Que bom! O Deutsches Theater é lindo. E como você quer abrir a noite?&quot;],
+    [&quot;Katharina&quot;, &quot;Bem baixinho, só eu e o violino. E aí, de repente, eu começo a cantar.&quot;],
+    [&quot;Felix&quot;, &quot;Adorei. O público vai se surpreender.&quot;],
+    [&quot;Katharina&quot;, &quot;É isso que eu quero! Obrigada, Felix. Até logo!&quot;]
+  ];
+  const box = document.getElementById(&quot;photoBox&quot;);
+  let tilt = 0;
+  function mark(){
+    const on = currentScene === &quot;direcao&quot;;
+    document.body.classList.toggle(&quot;talk3d&quot;, on);
+  }
+  const orig = loadScene;
+  loadScene = function(key){ orig(key); mark(); };
+  mark();
+  document.getElementById(&quot;viewport&quot;).addEventListener(&quot;pointermove&quot;, function(e){
+    if (!document.body.classList.contains(&quot;talk3d&quot;) || !box) return;
+    const r = this.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    box.style.transform = &quot;rotateX(&quot; + (7 - y*10).toFixed(2) + &quot;deg) rotateY(&quot; + (-8 + x*14).toFixed(2) + &quot;deg) scale(1.04)&quot;;
+  });
+  let timer = null;
+  function paint(i){
+    const [who, text] = lines[i];
+    document.getElementById(&quot;talkSceneLine&quot;).innerHTML = &quot;&lt;b&gt;&quot; + who + &quot;:&lt;/b&gt; &quot; + text;
+    const bf = document.getElementById(&quot;bubFelix&quot;);
+    const bk = document.getElementById(&quot;bubKath&quot;);
+    bf.classList.toggle(&quot;on&quot;, who === &quot;Felix&quot;);
+    bk.classList.toggle(&quot;on&quot;, who === &quot;Katharina&quot;);
+    bf.textContent = who === &quot;Felix&quot; ? text : &quot;&quot;;
+    bk.textContent = who === &quot;Katharina&quot; ? text : &quot;&quot;;
+  }
+  document.getElementById(&quot;talkSceneBtn&quot;).addEventListener(&quot;click&quot;, function(){
+    let i = 0;
+    paint(0);
+    clearInterval(timer);
+    timer = setInterval(function(){
+      i += 1;
+      if (i &gt;= lines.length) { clearInterval(timer); return; }
+      paint(i);
+    }, 4000);
+    try {
+      const parentAudio = window.parent &amp;&amp; window.parent.document.getElementById(&quot;audioConversa&quot;);
+      if (parentAudio) { parentAudio.currentTime = 0; parentAudio.play().catch(function(){}); }
+    } catch (e) {}
+  });
+})();
+&lt;/script&gt;
+
 &lt;/body&gt;
 &lt;/html&gt;
-" title="Vila de Eventos em 3D, Felix e Katharina na praça"></iframe>
-    <div class="cap">Praça da Vila de Eventos · Felix e Katharina · <a href="#casa3d" data-go="casa3d" style="color:#f1d99a">abrir e explorar ambientes</a></div>
+" title="Casa 3D da Villa na cidade"></iframe>
+    <div class="cap">Direção em 3D · Felix e Katharina conversando · <a href="#casa3d" data-go="casa3d" style="color:#f1d99a">abrir e explorar ambientes</a></div>
   </div>
   <div class="hoje">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Hoje na Villa</h2><span class="small">quinta-feira, 24 de dezembro</span></div>
